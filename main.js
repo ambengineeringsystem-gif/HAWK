@@ -83,8 +83,36 @@ const remoteVideo = document.getElementById('remoteVideo');
 const statusEl = document.getElementById('status');
 const refreshCamsBtn = document.getElementById('refreshCams');
 const cameraListDiv = document.getElementById('cameraList');
-const remoteOverlay = document.getElementById('remoteOverlay');
-const remoteOverlayCtx = remoteOverlay && remoteOverlay.getContext ? remoteOverlay.getContext('2d') : null;
+const fullscreenBtn = document.getElementById('fullscreenBtn');
+const linkedCamsDiv = document.getElementById('linkedCams');
+
+// linked cameras stored in localStorage as array of names
+let linkedCams = [];
+function loadLinkedCams(){
+  try{ const raw = localStorage.getItem('linkedCams'); if(raw) linkedCams = JSON.parse(raw) || []; }catch(e){ linkedCams = []; }
+}
+function saveLinkedCams(){ try{ localStorage.setItem('linkedCams', JSON.stringify(linkedCams)); }catch(e){} }
+function renderLinkedCams(){
+  if(!linkedCamsDiv) return;
+  linkedCamsDiv.innerHTML = '';
+  if(linkedCams.length === 0){ linkedCamsDiv.textContent = '(none)'; return; }
+  linkedCams.forEach(name => {
+    const d = document.createElement('div');
+    d.style.marginBottom = '8px';
+    const lbl = document.createElement('span'); lbl.textContent = name; lbl.style.marginRight = '8px'; d.appendChild(lbl);
+    const vbtn = document.createElement('button'); vbtn.textContent = 'View'; vbtn.onclick = ()=> callCamera(name); d.appendChild(vbtn);
+    const ubtn = document.createElement('button'); ubtn.textContent = 'Unlink'; ubtn.style.marginLeft='6px'; ubtn.onclick = ()=>{ linkedCams = linkedCams.filter(n=>n!==name); saveLinkedCams(); renderLinkedCams(); }; d.appendChild(ubtn);
+    linkedCamsDiv.appendChild(d);
+  });
+}
+
+loadLinkedCams(); renderLinkedCams();
+
+// Motion overlay elements and current viewing camera name
+let currentViewingName = null; // camera name we are currently viewing (for motion overlay)
+const motionOverlay = document.getElementById('motionOverlay');
+const motionBanner = document.getElementById('motionBanner');
+const motionBox = document.getElementById('motionBox');
 
 let pc;
 let callId;
@@ -100,6 +128,11 @@ const servers = { iceServers: [ { urls: 'stun:stun.l.google.com:19302' } ] };
 createBtn.onclick = createCall;
 hangupBtn.onclick = hangUp;
 refreshCamsBtn && (refreshCamsBtn.onclick = listCameras);
+fullscreenBtn && (fullscreenBtn.onclick = ()=>{
+  const wrapper = document.getElementById('videoWrapper') || document.documentElement;
+  if(wrapper.requestFullscreen){ wrapper.requestFullscreen(); }
+  else if(wrapper.webkitRequestFullscreen){ wrapper.webkitRequestFullscreen(); }
+});
 
 // start listing cameras immediately (if db initialized)
 setTimeout(()=>{ try{ listCameras(); }catch(e){} }, 500);
@@ -130,11 +163,6 @@ async function createCall(){
 
   pc.ontrack = event => {
     event.streams[0].getTracks().forEach(t => remoteStream.addTrack(t));
-  };
-
-  // resize overlay to video when metadata is ready
-  remoteVideo.onloadedmetadata = () => {
-    try{ remoteOverlay.width = remoteVideo.videoWidth || remoteVideo.clientWidth; remoteOverlay.height = remoteVideo.videoHeight || remoteVideo.clientHeight; }catch(e){}
   };
 
   // gather local ICE candidates and push to DB under callerCandidates
@@ -199,6 +227,9 @@ async function callCamera(cameraName){
   createBtn.disabled = true;
   status('Creating session to camera: ' + cameraName);
 
+  // mark current viewing camera
+  currentViewingName = cameraName;
+
   pc = new RTCPeerConnection(servers);
 
   const remoteStream = new MediaStream();
@@ -230,34 +261,6 @@ async function callCamera(cameraName){
   await set(sessionRef, { from: viewerId, target: cameraName, offer: pc.localDescription.toJSON(), created: Date.now() });
   callIdField.value = sessionId;
   status('Session created: ' + sessionId + ' — waiting for camera answer...');
-
-  // listen for overlays for this camera (draw debug boxes sent by the camera)
-  try{
-    const overlayListener = onValue(ref(db, 'cameras/' + cameraName + '/overlays/latest'), snap => {
-      const data = snap.val();
-      if(!data || !remoteOverlayCtx) return;
-      // draw boxes scaled from source to display
-      try{
-        const srcW = data.sourceWidth || 640; const srcH = data.sourceHeight || 360;
-        const dstW = remoteOverlay.width = remoteVideo.videoWidth || remoteVideo.clientWidth || srcW;
-        const dstH = remoteOverlay.height = remoteVideo.videoHeight || remoteVideo.clientHeight || srcH;
-        remoteOverlayCtx.clearRect(0,0,dstW,dstH);
-        const boxes = data.boxes || [];
-        boxes.forEach(b=>{
-          const x = b.x * dstW / srcW; const y = b.y * dstH / srcH; const w = b.w * dstW / srcW; const h = b.h * dstH / srcH;
-          remoteOverlayCtx.strokeStyle = (data.type === 'human') ? 'lime' : 'yellow';
-          remoteOverlayCtx.lineWidth = 2;
-          remoteOverlayCtx.strokeRect(x,y,w,h);
-          remoteOverlayCtx.fillStyle = '#00000066';
-          remoteOverlayCtx.fillRect(x, y-18, 60, 18);
-          remoteOverlayCtx.fillStyle = 'white';
-          remoteOverlayCtx.font = '12px sans-serif';
-          remoteOverlayCtx.fillText((b.score||'').toFixed? (b.score||0).toFixed(2) : '', x+4, y-4);
-        });
-      }catch(e){ console.warn('draw overlay failed', e); }
-    });
-    listeners.push(overlayListener);
-  }catch(e){ console.warn('overlay listener failed', e); }
 
   // wait for answer
   const ansListener = onValue(ref(db, 'sessions/' + sessionId + '/answer'), async snap => {
@@ -291,6 +294,9 @@ async function callCamera(cameraName){
 async function hangUp(){
   hangupBtn.disabled = true;
   status('Hanging up and cleaning database entry...');
+
+  // clear current viewing camera
+  currentViewingName = null;
 
   // remove listeners
   listeners.forEach(u => { try{ u(); }catch(e){} });
@@ -326,7 +332,7 @@ function listCameras(){
     if(names.length === 0){ cameraListDiv.textContent = '(no registered cameras)'; return; }
     names.forEach(n => {
       const info = data[n];
-  const row = document.createElement('div');
+      const row = document.createElement('div');
       row.style.marginBottom = '8px';
       const nameLabel = document.createElement('span');
       nameLabel.textContent = n + (info && info.online ? ' • online' : ' • offline');
@@ -337,6 +343,15 @@ function listCameras(){
       viewBtn.textContent = 'View';
       viewBtn.onclick = () => { if(info && info.online) { callCamera(n); } else { alert('Camera is offline'); } };
       row.appendChild(viewBtn);
+
+      // show device info if available
+      if(info && info.device){
+        const di = document.createElement('div'); di.style.fontSize='0.85rem'; di.style.marginLeft='8px'; di.style.color='#444';
+        const label = info.device.cameraLabel || info.device.cameraDeviceId || '';
+        const platform = info.device.platform || '';
+        di.textContent = (label? label + ' — ':'') + platform;
+        row.appendChild(di);
+      }
 
       const wakeBtn = document.createElement('button');
       wakeBtn.textContent = 'Wake';
@@ -358,24 +373,6 @@ function listCameras(){
       };
       row.appendChild(wakeAndViewBtn);
 
-  // Motion detect toggle
-  const motionChk = document.createElement('input');
-  motionChk.type = 'checkbox';
-  motionChk.style.marginLeft = '8px';
-  motionChk.checked = !!(info && info.config && info.config.motion);
-  const motionLbl = document.createElement('label'); motionLbl.textContent = 'Motion'; motionLbl.style.marginLeft='6px';
-  motionChk.onchange = async () => { try{ await set(ref(db, 'cameras/' + n + '/config/motion'), motionChk.checked); status('Motion set to ' + motionChk.checked + ' for ' + n); }catch(e){ console.warn('set motion failed', e); } };
-  row.appendChild(motionChk); row.appendChild(motionLbl);
-
-  // Human detect toggle
-  const humanChk = document.createElement('input');
-  humanChk.type = 'checkbox';
-  humanChk.style.marginLeft = '8px';
-  humanChk.checked = !!(info && info.config && info.config.human);
-  const humanLbl = document.createElement('label'); humanLbl.textContent = 'Human'; humanLbl.style.marginLeft='6px';
-  humanChk.onchange = async () => { try{ await set(ref(db, 'cameras/' + n + '/config/human'), humanChk.checked); status('Human set to ' + humanChk.checked + ' for ' + n); }catch(e){ console.warn('set human failed', e); } };
-  row.appendChild(humanChk); row.appendChild(humanLbl);
-
       const sleepBtn = document.createElement('button');
       sleepBtn.textContent = 'Sleep';
       sleepBtn.style.marginLeft = '6px';
@@ -389,6 +386,44 @@ function listCameras(){
       };
       row.appendChild(sleepBtn);
 
+      const motionBtn = document.createElement('button');
+      motionBtn.textContent = (info && info.motionEnabled) ? 'Motion: ON' : 'Motion: OFF';
+      motionBtn.style.marginLeft = '6px';
+      motionBtn.onclick = async () => {
+        if(!db){ alert('No DB'); return; }
+        try{
+          const newVal = !(info && info.motionEnabled);
+          await set(ref(db, 'cameras/' + n + '/motionEnabled'), newVal);
+          motionBtn.textContent = newVal ? 'Motion: ON' : 'Motion: OFF';
+          status('Motion ' + (newVal ? 'enabled' : 'disabled') + ' for ' + n);
+        }catch(e){ console.warn('motion toggle failed', e); }
+      };
+      row.appendChild(motionBtn);
+
+      // Link/unlink button to pin this camera for quick access
+      const linkBtn = document.createElement('button');
+      linkBtn.textContent = linkedCams.includes(n) ? 'Unlink' : 'Link';
+      linkBtn.style.marginLeft = '6px';
+      linkBtn.onclick = async () => {
+        if(linkedCams.includes(n)){ linkedCams = linkedCams.filter(x=>x!==n); }
+        else { linkedCams.push(n); }
+        saveLinkedCams(); renderLinkedCams(); linkBtn.textContent = linkedCams.includes(n) ? 'Unlink' : 'Link';
+      };
+      row.appendChild(linkBtn);
+
+      // subscribe to motion events for this camera — show overlay if we are currently viewing it
+      try{
+        const motionRef = ref(db, 'cameras/' + n + '/motion');
+        const mOff = onValue(motionRef, snapMotion => {
+          const m = snapMotion.val();
+          if(!m) return;
+          if(currentViewingName === n){
+            showMotionOverlay(m.bbox || null);
+          }
+        });
+        listeners.push(mOff);
+      }catch(e){ console.warn('motion subscribe failed', e); }
+
       cameraListDiv.appendChild(row);
     });
   });
@@ -397,3 +432,24 @@ function listCameras(){
 }
 
 export {};
+
+// Display a transient overlay when motion is detected. bbox is optional normalized rect {x,y,w,h}
+function showMotionOverlay(bbox){
+  if(!motionOverlay) return;
+  try{
+    motionOverlay.style.display = 'flex';
+    motionBanner.style.display = 'block';
+    motionBox.style.display = 'none';
+    if(bbox && bbox.x != null){
+      const wrapper = document.getElementById('videoWrapper');
+      const wr = wrapper.getBoundingClientRect();
+      motionBox.style.left = (bbox.x * wr.width) + 'px';
+      motionBox.style.top = (bbox.y * wr.height) + 'px';
+      motionBox.style.width = (bbox.w * wr.width) + 'px';
+      motionBox.style.height = (bbox.h * wr.height) + 'px';
+      motionBox.style.display = 'block';
+    }
+    // auto-hide after 4s
+    setTimeout(()=>{ try{ motionOverlay.style.display = 'none'; motionBox.style.display='none'; }catch(e){} }, 4000);
+  }catch(e){ console.warn('showMotionOverlay failed', e); }
+}

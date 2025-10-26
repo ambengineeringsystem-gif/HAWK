@@ -1,8 +1,36 @@
-body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;background:#f7f9fb;color:#111;margin:20px}
-h1{margin-bottom:10px}
-.row{display:flex;gap:20px}
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;background:#f7f9fb;color:#111;margin:12px}
+h1{margin-bottom:8px;font-size:1.2rem}
+.row{display:flex;gap:16px;align-items:flex-start}
 .col{flex:1}
-video{background:#000;width:100%;height:auto;max-height:480px;border-radius:6px}
-input{width:100%;padding:8px;margin-top:6px;margin-bottom:8px}
-button{padding:8px 12px}
-#status{margin-top:12px;padding:10px;background:#fff;border-radius:6px;border:1px solid #e1e7ee}
+/* Mobile-first video sizing: keep video large and responsive */
+video{background:#000;width:100%;height:auto;max-height:60vh;border-radius:8px;display:block}
+input{width:100%;padding:10px;margin-top:8px;margin-bottom:10px;border-radius:8px;border:1px solid #e6eef7}
+button{padding:12px 14px;border-radius:10px;border:0;background:#017cff;color:white;font-weight:700;cursor:pointer}
+button.secondary{background:#6b7280}
+#status{margin-top:12px;padding:10px;background:#fff;border-radius:10px;border:1px solid #e1e7ee}
+
+/* Camera list styling */
+#cameraList{display:flex;flex-direction:column;gap:8px;max-height:40vh;overflow:auto;padding-top:6px}
+#cameraList div{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#cameraList button{padding:10px 12px;font-size:0.95rem}
+
+/* Motion overlay elements inside video wrapper */
+#videoWrapper{width:100%;height:auto;position:relative}
+#motionOverlay{pointer-events:none}
+#motionBox{transition:all 0.12s ease}
+
+/* Larger touch targets on small screens */
+@media (max-width:720px){
+	body{margin:8px}
+	.row{flex-direction:column}
+	video{max-height:50vh;border-radius:6px}
+	#cameraList{max-height:32vh}
+	button{padding:14px 16px;font-size:18px}
+	#cameraList button{flex:1}
+}
+
+/* Desktop tweaks */
+@media (min-width:721px){
+	.row{align-items:flex-start}
+	video{max-height:60vh}
+}
