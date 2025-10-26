@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Viewer — Watch the Camera</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <h1>Viewer — Create Call / Watch Camera</h1>
+    <p>Click <em>Create Call</em> to generate a Call ID, then share that ID with the camera side (paste into the cam page). This page will create an offer and display the remote video.</p>
+
+    <div class="row">
+      <div class="col">
+        <h3>Remote video</h3>
+        <div id="videoWrapper" style="position:relative;display:inline-block">
+          <video id="remoteVideo" autoplay playsinline controls style="display:block"></video>
+          <div id="motionOverlay" style="position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;display:none;align-items:center;justify-content:center;">
+            <div id="motionBanner" style="position:absolute;left:50%;top:8%;transform:translateX(-50%);background:rgba(255,0,0,0.85);color:white;padding:8px 12px;border-radius:8px;font-weight:700;z-index:10">MOTION DETECTED</div>
+            <div id="motionBox" style="position:absolute;border:3px solid rgba(255,255,0,0.9);box-shadow:0 0 12px rgba(255,255,0,0.5);display:none;z-index:9"></div>
+          </div>
+        </div>
+      </div>
+      <div class="col">
+        <h3>Actions</h3>
+        <div>
+          <button id="createBtn">Create Call</button>
+          <button id="hangupBtn" disabled>Hang Up</button>
+        </div>
+        <label>Call ID</label>
+        <input id="callId" readonly />
+        <div id="status">Idle</div>
+        <hr />
+        <h3>Available cameras</h3>
+        <div><button id="refreshCams">Refresh</button></div>
+        <div id="cameraList">(loading...)</div>
+      </div>
+    </div>
+
+    <script type="module" src="main.js"></script>
+  </body>
+</html>
