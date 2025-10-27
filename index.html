@@ -1,110 +1,79 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>SECU — Viewer</title>
-    <link rel="stylesheet" href="style.css" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
-  </head>
-  <body>
-    <div class="app">
-      <header class="topbar">
-        <div class="brand">SECU <span class="brand-dot">●</span></div>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Viewer</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <h1 style="font-size:1rem;margin:0;padding:12px">Camera Viewer</h1>
+    </header>
 
-        <div class="top-center">
-          <div class="call-id">
-            <label>Call ID</label>
-            <input id="callId" readonly placeholder="(create a call)" />
+    <main class="layout">
+      <section class="video-panel panel">
+        <div id="videoWrapper" style="position:relative;display:none">
+          <video id="remoteVideo" autoplay playsinline controls></video>
+
+          <div id="motionOverlay" style="position:absolute;inset:0;pointer-events:none;display:none;align-items:center;justify-content:center">
+            <div id="motionBanner" style="position:absolute;left:50%;top:8%;transform:translateX(-50%);background:rgba(255,0,0,0.85);color:#fff;padding:6px 10px;border-radius:6px;font-weight:700;z-index:10">MOTION</div>
+            <div id="motionBox" style="position:absolute;border:3px solid rgba(255,255,0,0.9);box-shadow:0 0 12px rgba(255,255,0,0.5);display:none;z-index:9"></div>
           </div>
+
+          <div id="humanBoxes" style="position:absolute;inset:0;pointer-events:none;z-index:11"></div>
+          <div id="alarmBanner" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(255,0,0,0.95);color:#fff;padding:12px;border-radius:10px;font-weight:800;font-size:1.1rem;display:none;z-index:30">ALARM</div>
+          <div id="sleepBanner" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(60,64,67,0.95);color:#fff;padding:10px;border-radius:8px;font-weight:700;font-size:1rem;display:none;z-index:29">SLEEPING</div>
+        </div>
+      </section>
+
+      <aside class="sidebar panel">
+        <div style="padding:12px">
           <div id="status" class="status">Idle</div>
-        </div>
+          <hr />
 
-        <div class="top-actions">
-          <button id="refreshCams" class="btn small ghost" title="Refresh cameras">🔄</button>
-          <button id="fullscreenBtn" class="btn small ghost" title="Fullscreen">⛶</button>
-          <button id="smartDetectBtn" class="btn small" title="Smart detection">Smart Detect: OFF</button>
-          <button id="createBtn" class="btn">Create Call</button>
-          <button id="hangupBtn" class="btn secondary">Hang Up</button>
-        </div>
-      </header>
+          <div class="cam-section">
+            <div><strong>Available</strong></div>
+            <div id="cameraList">(loading...)</div>
+          </div>
 
-      <main class="layout">
-        <section class="panel video-panel">
-          <div id="videoWrapper" class="videoWrapper" aria-live="polite">
-            <div class="video-stage">
-              <video id="remoteVideo" autoplay playsinline controls></video>
-              <div id="humanBoxes" class="humanBoxes" aria-hidden="true"></div>
-              <div id="motionOverlay" class="motionOverlay" aria-hidden="true">
-                <div id="motionBanner" class="motionBanner">MOTION DETECTED</div>
-                <div id="motionBox" class="motionBox"></div>
-              </div>
-              <div id="alarmBanner" class="alarmBanner" aria-hidden="true">ALARM</div>
-              <div id="sleepBanner" class="sleepBanner" aria-hidden="true">SLEEPING</div>
-            </div>
-            <div class="video-info">
-              <div class="meta">Live stream</div>
-              <div class="meta small">Tip: Use Smart Detect to highlight people in the frame</div>
-            </div>
-          </div>
-        </section>
-
-        <aside class="panel sidebar">
-          <div class="controls">
-            <div class="row-actions">
-              <div class="control-block">
-                <strong>Available cameras</strong>
-              </div>
-            </div>
-            <div id="cameraList" class="cameraList">(loading...)</div>
-            <hr />
-            <div class="linked-block"><strong>Linked cameras</strong>
-              <div id="linkedCams" class="linkedCams">(none)</div>
-            </div>
-          </div>
-        </aside>
-      </main>
-
-      <!-- Alarm settings modal -->
-      <div id="alarmModal" class="modal" aria-hidden="true">
-        <div class="modal-panel">
-          <h3 id="alarmModalTitle">Alarm Settings</h3>
-          <div class="alarm-options">
-            <label class="alarm-option"><input type="radio" name="alarmMode" value="motion" checked /> <span>Trigger on Motion</span></label>
-            <label class="alarm-option"><input type="radio" name="alarmMode" value="human" /> <span>Trigger on Smart/Human</span></label>
-            <label class="alarm-option"><input type="radio" name="alarmMode" value="both" /> <span>Trigger on Motion + Human (both)</span></label>
-          </div>
-          <div class="form-row">
-            <label>Min human confidence: <span id="alarmConfVal">0.48</span></label>
-            <input id="alarmConf" type="range" min="0.3" max="0.9" step="0.02" value="0.48" />
-          </div>
-          <div class="form-row two-col">
-            <div>
-              <label>Cooldown (seconds)</label>
-              <input id="alarmCooldown" type="number" min="1" max="3600" value="30" />
-            </div>
-            <div>
-              <label>Arm delay (s)</label>
-              <input id="alarmArmDelay" type="number" min="0" max="86400" value="0" />
-            </div>
-          </div>
-          <div class="form-row">
-            <label class="checkbox"><input id="alarmVoice" type="checkbox" checked /> Enable voice announcements</label>
-          </div>
-          <div class="modal-actions">
-            <button id="saveAlarmBtn" class="btn small">Save</button>
-            <button id="testAlarmBtn" class="btn small ghost">Test</button>
-            <button id="cancelAlarmBtn" class="btn small secondary">Cancel</button>
+          <hr />
+          <div class="cam-section">
+            <div><strong>Linked</strong></div>
+            <div id="linkedCams">(none)</div>
           </div>
         </div>
-      </div>
+      </aside>
+    </main>
+  </div>
 
-      <!-- Preload alarm audio (placed here so path is relative to viewer page) -->
-      <audio id="alarmAudio" src="alarm.mp3" preload="auto" style="display:none"></audio>
-
+  <!-- Alarm settings modal (kept minimal) -->
+  <div id="alarmModal" style="display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;padding:14px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,0.3);z-index:200;min-width:260px">
+    <h3 style="margin:0 0 8px 0">Alarm</h3>
+    <div style="display:flex;gap:8px">
+      <label><input type="radio" name="alarmMode" value="motion" checked /> Motion</label>
+      <label><input type="radio" name="alarmMode" value="human" /> Human</label>
+      <label><input type="radio" name="alarmMode" value="both" /> Both</label>
     </div>
+    <div style="margin-top:8px">
+      <label>Min human confidence: <span id="alarmConfVal">0.48</span></label>
+      <input id="alarmConf" type="range" min="0.3" max="0.9" step="0.02" value="0.48" />
+    </div>
+    <div style="margin-top:8px;display:flex;gap:8px">
+      <label style="flex:1">Cooldown (s): <input id="alarmCooldown" type="number" min="1" max="3600" value="30" style="width:100%"/></label>
+      <label style="flex:1">Arm delay (s): <input id="alarmArmDelay" type="number" min="0" max="86400" value="0" style="width:100%"/></label>
+    </div>
+    <div style="margin-top:10px;display:flex;justify-content:flex-end;gap:8px">
+      <button id="saveAlarmBtn">Save</button>
+      <button id="testAlarmBtn">Test</button>
+      <button id="cancelAlarmBtn" class="secondary">Close</button>
+    </div>
+    <label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="alarmVoice" type="checkbox" checked /> Voice</label>
+  </div>
 
-    <script type="module" src="main.js"></script>
-  </body>
+  <audio id="alarmAudio" src="alarm.mp3" preload="auto" style="display:none"></audio>
+
+  <script type="module" src="main.js"></script>
+</body>
 </html>
